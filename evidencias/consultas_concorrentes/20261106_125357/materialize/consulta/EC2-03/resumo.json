@@ -1,0 +1,11 @@
+{
+  "motor": "materialize",
+  "papel": "consulta",
+  "ec2": "03",
+  "threads": 5,
+  "amostras": 3000,
+  "esperado": 3000,
+  "erros": 0,
+  "jmeter_exit": 0,
+  "tabela": "eventos_transporte_consultas_20261106_125357"
+}

@@ -1,0 +1,9 @@
+{
+  "motor": "risingwave",
+  "esperado": 10000,
+  "registros": 10000,
+  "ids_distintos": 10000,
+  "dif_eventos": 0,
+  "repeticoes_internas": 0,
+  "observacao": "Teste de falha, nao baseline."
+}

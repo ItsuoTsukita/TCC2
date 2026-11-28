@@ -1,0 +1,8 @@
+{
+  "engine": "kinesis",
+  "volume": 500000,
+  "registros": 500000,
+  "distintos": 500000,
+  "diferenca": 0,
+  "tipo_auditoria": "eventos_unicos_no_consumidor_sqlite"
+}

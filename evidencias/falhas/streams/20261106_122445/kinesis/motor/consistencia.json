@@ -1,0 +1,10 @@
+{
+  "engine": "kinesis",
+  "esperado": 10000,
+  "registros_entrada": 10000,
+  "saida_observada": 10000,
+  "tipo_auditoria": "ids_unicos_sqlite_consumidor",
+  "diferenca_entrada": 0,
+  "observacao": "Esta auditoria usa agregados/contagens; consulte o JTL para tempos e interrupcao.",
+  "ids_distintos_consumidor": 10000
+}

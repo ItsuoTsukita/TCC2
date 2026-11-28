@@ -1,0 +1,8 @@
+{
+  "engine": "risingwave",
+  "volume": 500000,
+  "registros": 500000,
+  "distintos": 500000,
+  "diferenca": 0,
+  "tipo_auditoria": "processamento_em_tabela"
+}

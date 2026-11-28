@@ -1,0 +1,10 @@
+{
+  "engine": "flink",
+  "volume": 10000,
+  "registros": 10000,
+  "distintos": 10000,
+  "diferenca": 0,
+  "tipo_auditoria": "ingestao_no_kafka_e_sink_agregado",
+  "processados_no_sink_por_diferenca": 10000,
+  "diferenca_sink": 0
+}

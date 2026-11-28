@@ -1,0 +1,272 @@
+{
+  "fase": "um_no",
+  "job_id": "25e9bdd82afe6f752a9836684c4d1e84",
+  "hosts_subtarefas": [
+    "ip-172-31-14-58"
+  ],
+  "vertices": [
+    {
+      "id": "cbc357ccb763df2852fee8c4fc7d55f2",
+      "name": "Source: origem_escala[1] -> ConstraintEnforcer[2] -> Sink: destino_escala[2]",
+      "parallelism": 4,
+      "maxParallelism": 128,
+      "now": 1793972564637,
+      "subtasks": [
+        {
+          "subtask": 0,
+          "status": "RUNNING",
+          "attempt": 0,
+          "host": "ip-172-31-14-58",
+          "endpoint": "ip-172-31-14-58.ec2.internal:6125",
+          "start-time": 1793972563611,
+          "end-time": -1,
+          "duration": 1027,
+          "metrics": {
+            "read-bytes": 0,
+            "read-bytes-complete": false,
+            "write-bytes": 0,
+            "write-bytes-complete": false,
+            "read-records": 0,
+            "read-records-complete": false,
+            "write-records": 0,
+            "write-records-complete": false,
+            "accumulated-backpressured-time": 0,
+            "accumulated-idle-time": 0,
+            "accumulated-busy-time": 0.0
+          },
+          "taskmanager-id": "172.31.14.58:6122-9a787b",
+          "status-duration": {
+            "DEPLOYING": 104,
+            "SCHEDULED": 155,
+            "CREATED": 77,
+            "INITIALIZING": 423,
+            "RUNNING": 500
+          },
+          "start_time": 1793972563611
+        },
+        {
+          "subtask": 1,
+          "status": "RUNNING",
+          "attempt": 0,
+          "host": "ip-172-31-14-58",
+          "endpoint": "ip-172-31-14-58.ec2.internal:6125",
+          "start-time": 1793972563615,
+          "end-time": -1,
+          "duration": 1023,
+          "metrics": {
+            "read-bytes": 0,
+            "read-bytes-complete": false,
+            "write-bytes": 0,
+            "write-bytes-complete": false,
+            "read-records": 0,
+            "read-records-complete": false,
+            "write-records": 0,
+            "write-records-complete": false,
+            "accumulated-backpressured-time": 0,
+            "accumulated-idle-time": 0,
+            "accumulated-busy-time": 0.0
+          },
+          "taskmanager-id": "172.31.14.58:6122-9a787b",
+          "status-duration": {
+            "DEPLOYING": 102,
+            "SCHEDULED": 142,
+            "CREATED": 94,
+            "INITIALIZING": 425,
+            "RUNNING": 496
+          },
+          "start_time": 1793972563615
+        },
+        {
+          "subtask": 2,
+          "status": "RUNNING",
+          "attempt": 0,
+          "host": "ip-172-31-14-58",
+          "endpoint": "ip-172-31-14-58.ec2.internal:6125",
+          "start-time": 1793972563616,
+          "end-time": -1,
+          "duration": 1022,
+          "metrics": {
+            "read-bytes": 0,
+            "read-bytes-complete": false,
+            "write-bytes": 0,
+            "write-bytes-complete": false,
+            "read-records": 0,
+            "read-records-complete": false,
+            "write-records": 0,
+            "write-records-complete": false,
+            "accumulated-backpressured-time": 0,
+            "accumulated-idle-time": 0,
+            "accumulated-busy-time": 0.0
+          },
+          "taskmanager-id": "172.31.14.58:6122-9a787b",
+          "status-duration": {
+            "DEPLOYING": 101,
+            "SCHEDULED": 142,
+            "CREATED": 95,
+            "INITIALIZING": 423,
+            "RUNNING": 498
+          },
+          "start_time": 1793972563616
+        },
+        {
+          "subtask": 3,
+          "status": "RUNNING",
+          "attempt": 0,
+          "host": "ip-172-31-14-58",
+          "endpoint": "ip-172-31-14-58.ec2.internal:6125",
+          "start-time": 1793972563616,
+          "end-time": -1,
+          "duration": 1022,
+          "metrics": {
+            "read-bytes": 0,
+            "read-bytes-complete": false,
+            "write-bytes": 0,
+            "write-bytes-complete": false,
+            "read-records": 0,
+            "read-records-complete": false,
+            "write-records": 0,
+            "write-records-complete": false,
+            "accumulated-backpressured-time": 0,
+            "accumulated-idle-time": 0,
+            "accumulated-busy-time": 0.0
+          },
+          "taskmanager-id": "172.31.14.58:6122-9a787b",
+          "status-duration": {
+            "DEPLOYING": 102,
+            "SCHEDULED": 142,
+            "CREATED": 95,
+            "INITIALIZING": 423,
+            "RUNNING": 497
+          },
+          "start_time": 1793972563616
+        }
+      ],
+      "aggregated": {
+        "metrics": {
+          "write-records": {
+            "p25": 0,
+            "min": 0,
+            "avg": 0,
+            "median": 0,
+            "max": 0,
+            "sum": 0,
+            "p95": 0,
+            "p75": 0
+          },
+          "accumulated-backpressured-time": {
+            "p25": 0,
+            "min": 0,
+            "avg": 0,
+            "median": 0,
+            "max": 0,
+            "sum": 0,
+            "p95": 0,
+            "p75": 0
+          },
+          "accumulated-idle-time": {
+            "p25": 0,
+            "min": 0,
+            "avg": 0,
+            "median": 0,
+            "max": 0,
+            "sum": 0,
+            "p95": 0,
+            "p75": 0
+          },
+          "write-bytes": {
+            "p25": 0,
+            "min": 0,
+            "avg": 0,
+            "median": 0,
+            "max": 0,
+            "sum": 0,
+            "p95": 0,
+            "p75": 0
+          },
+          "read-bytes": {
+            "p25": 0,
+            "min": 0,
+            "avg": 0,
+            "median": 0,
+            "max": 0,
+            "sum": 0,
+            "p95": 0,
+            "p75": 0
+          },
+          "read-records": {
+            "p25": 0,
+            "min": 0,
+            "avg": 0,
+            "median": 0,
+            "max": 0,
+            "sum": 0,
+            "p95": 0,
+            "p75": 0
+          },
+          "accumulated-busy-time": {
+            "p25": 0,
+            "min": 0,
+            "avg": 0,
+            "median": 0,
+            "max": 0,
+            "sum": 0,
+            "p95": 0,
+            "p75": 0
+          }
+        },
+        "status-duration": {
+          "CREATED": {
+            "p25": 81,
+            "min": 77,
+            "avg": 90,
+            "median": 94,
+            "max": 95,
+            "sum": 361,
+            "p95": 95,
+            "p75": 95
+          },
+          "RUNNING": {
+            "p25": 496,
+            "min": 496,
+            "avg": 497,
+            "median": 497,
+            "max": 500,
+            "sum": 1991,
+            "p95": 500,
+            "p75": 499
+          },
+          "INITIALIZING": {
+            "p25": 423,
+            "min": 423,
+            "avg": 423,
+            "median": 423,
+            "max": 425,
+            "sum": 1694,
+            "p95": 425,
+            "p75": 424
+          },
+          "SCHEDULED": {
+            "p25": 142,
+            "min": 142,
+            "avg": 145,
+            "median": 142,
+            "max": 155,
+            "sum": 581,
+            "p95": 155,
+            "p75": 151
+          },
+          "DEPLOYING": {
+            "p25": 101,
+            "min": 101,
+            "avg": 102,
+            "median": 102,
+            "max": 104,
+            "sum": 409,
+            "p95": 104,
+            "p75": 103
+          }
+        }
+      }
+    }
+  ]
+}

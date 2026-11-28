@@ -1,0 +1,8 @@
+{
+  "engine": "risingwave",
+  "componente": "risingwave-tcc",
+  "tipo": "docker pause/unpause",
+  "inicio_utc": "2026-11-06T11:44:48.824440213Z",
+  "fim_utc": "2026-11-06T11:44:56.878870692Z",
+  "duracao_planejada_segundos": 8
+}

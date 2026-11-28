@@ -1,0 +1,8 @@
+{
+  "engine": "materialize",
+  "componente": "materialize-tcc",
+  "tipo": "docker pause/unpause",
+  "inicio_utc": "2026-11-06T11:43:16.947135068Z",
+  "fim_utc": "2026-11-06T11:43:25.013778969Z",
+  "duracao_planejada_segundos": 8
+}

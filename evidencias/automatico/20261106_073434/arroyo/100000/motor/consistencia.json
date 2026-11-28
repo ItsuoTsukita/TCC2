@@ -1,0 +1,10 @@
+{
+  "engine": "arroyo",
+  "volume": 100000,
+  "registros": 100000,
+  "distintos": 100000,
+  "diferenca": 0,
+  "tipo_auditoria": "ingestao_no_kafka_apenas",
+  "mensagens_sink_agregado_arroyo": 4,
+  "observacao": "Saida agregada por janela; quantidade de mensagens n\u00e3o equivale a eventos."
+}

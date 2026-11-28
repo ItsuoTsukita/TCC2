@@ -1,0 +1,7 @@
+{
+  "volume_esperado": 10000,
+  "registros": 10000,
+  "distintos": 10000,
+  "perdidos": 0,
+  "duplicados": 0
+}

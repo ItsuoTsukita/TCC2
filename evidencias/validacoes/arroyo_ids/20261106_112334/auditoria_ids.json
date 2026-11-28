@@ -1,0 +1,23 @@
+{
+  "tipo": "auditoria_arroyo_por_id_com_releitura_kafka",
+  "utc": "2026-11-06T11:25:55.315477+00:00",
+  "entrada": {
+    "mensagens": 7320000,
+    "invalidas": 7320000,
+    "retorno_leitor": 0
+  },
+  "saida": {
+    "mensagens": 610000,
+    "invalidas": 0,
+    "retorno_leitor": 0
+  },
+  "total_esperado": 610000,
+  "ids_distintos_origem": 0,
+  "ids_distintos_saida": 500000,
+  "repeticoes_por_id_no_historico_origem": 0,
+  "repeticoes_por_id_na_saida": 110000,
+  "mensagens_da_origem_ausentes_na_saida_por_id": 0,
+  "mensagens_extras_na_saida_por_id": 610000,
+  "resultado": "DIVERGENCIA_DE_IDS_OU_LEITURA",
+  "ressalva": "Esta auditoria por id usa SQL de passagem; nao valida o calculo TUMBLE nem a latencia do baseline original."
+}

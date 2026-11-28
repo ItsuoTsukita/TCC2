@@ -1,0 +1,10 @@
+{
+  "engine": "kinesis",
+  "volume": 100000,
+  "ec2": "01",
+  "threads": 5,
+  "amostras": 50000,
+  "esperado": 50000,
+  "erros": 0,
+  "jmeter_exit": 0
+}

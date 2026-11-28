@@ -1,0 +1,4 @@
+﻿volume,amostras,load_1m_medio,load_1m_maximo,ram_host_media_mib,ram_host_max_mib
+10000,11,0.1,0.22,665.46,673.3
+100000,40,0.56,0.86,684.31,708.71
+500000,187,0.87,1.0,683.71,711.37

@@ -1,0 +1,9 @@
+{
+  "engine": "kinesis",
+  "componente": "consumidor-kinesis",
+  "tipo": "interrupcao/reinicio do consumidor",
+  "inicio_utc": "2026-11-06T12:27:52.442633608Z",
+  "fim_utc": "2026-11-06T12:28:01.678249274Z",
+  "duracao_planejada_segundos": 8,
+  "eventos_entrada_antes_da_falha": 310
+}

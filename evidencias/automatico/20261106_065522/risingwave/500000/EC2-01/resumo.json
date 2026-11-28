@@ -1,0 +1,10 @@
+{
+  "engine": "risingwave",
+  "volume": 500000,
+  "ec2": "01",
+  "threads": 5,
+  "amostras": 250000,
+  "esperado": 250000,
+  "erros": 0,
+  "jmeter_exit": 0
+}

@@ -1,0 +1,9 @@
+{
+  "engine": "flink",
+  "componente": "flink-taskmanager-tcc",
+  "tipo": "docker stop/start (taskmanager)",
+  "inicio_utc": "2026-11-06T12:09:08.281341827Z",
+  "fim_utc": "2026-11-06T12:09:16.747084442Z",
+  "duracao_planejada_segundos": 8,
+  "eventos_entrada_antes_da_falha": 305
+}

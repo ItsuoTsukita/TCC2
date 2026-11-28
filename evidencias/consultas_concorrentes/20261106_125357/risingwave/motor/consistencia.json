@@ -1,0 +1,9 @@
+{
+  "motor": "risingwave",
+  "eventos_esperados": 10000,
+  "registros": 10000,
+  "ids_distintos": 10000,
+  "diferenca": 0,
+  "duplicados": 0,
+  "tipo": "escrita com duas produtoras e leitura com duas clientes concorrentes"
+}

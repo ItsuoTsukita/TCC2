@@ -1,0 +1,10 @@
+{
+  "engine": "flink",
+  "esperado": 10000,
+  "registros_entrada": 10000,
+  "saida_observada": 675,
+  "tipo_auditoria": "entrada_kafka_e_sink_sql_agregado",
+  "diferenca_entrada": 0,
+  "observacao": "Esta auditoria usa agregados/contagens; consulte o JTL para tempos e interrupcao.",
+  "diferenca_sink": 9325
+}

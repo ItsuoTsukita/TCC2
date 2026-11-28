@@ -1,0 +1,9 @@
+{
+  "engine": "arroyo",
+  "componente": "arroyo-falhas-20261106_122445",
+  "tipo": "docker pause/unpause",
+  "inicio_utc": "2026-11-06T12:26:07.808957003Z",
+  "fim_utc": "2026-11-06T12:26:15.860532204Z",
+  "duracao_planejada_segundos": 8,
+  "eventos_entrada_antes_da_falha": 305
+}

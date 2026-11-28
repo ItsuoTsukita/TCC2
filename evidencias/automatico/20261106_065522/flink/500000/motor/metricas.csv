@@ -1,0 +1,8 @@
+utc,load_1m,mem_total_kb,mem_available_kb,docker_cpu_mem
+2026-11-06T07:20:34Z,0.71,15988924,13030252,"flink-taskmanager-tcc=0.47%/763.7MiB / 15.25GiB;flink-jobmanager-tcc=0.38%/365.7MiB / 15.25GiB;postgres-resultados-tcc=0.00%/28.49MiB / 15.25GiB;kafka-tcc=0.72%/900.6MiB / 15.25GiB;"
+2026-11-06T07:20:39Z,0.65,15988924,13053308,"flink-taskmanager-tcc=108.28%/770.9MiB / 15.25GiB;flink-jobmanager-tcc=0.48%/365.9MiB / 15.25GiB;postgres-resultados-tcc=40.74%/29.93MiB / 15.25GiB;kafka-tcc=286.42%/904.8MiB / 15.25GiB;"
+2026-11-06T07:20:44Z,1.16,15988924,13063120,"flink-taskmanager-tcc=106.40%/780.1MiB / 15.25GiB;flink-jobmanager-tcc=0.46%/365MiB / 15.25GiB;postgres-resultados-tcc=58.15%/30.24MiB / 15.25GiB;kafka-tcc=322.24%/903.9MiB / 15.25GiB;"
+2026-11-06T07:20:50Z,1.39,15988924,13051704,"flink-taskmanager-tcc=78.40%/780.3MiB / 15.25GiB;flink-jobmanager-tcc=0.42%/366MiB / 15.25GiB;postgres-resultados-tcc=3.43%/30.69MiB / 15.25GiB;kafka-tcc=173.04%/907.1MiB / 15.25GiB;"
+2026-11-06T07:20:55Z,1.44,15988924,13048884,"flink-taskmanager-tcc=78.16%/768.1MiB / 15.25GiB;flink-jobmanager-tcc=0.42%/365.7MiB / 15.25GiB;postgres-resultados-tcc=3.47%/30.62MiB / 15.25GiB;kafka-tcc=172.98%/908.8MiB / 15.25GiB;"
+2026-11-06T07:21:00Z,1.48,15988924,13035576,"flink-taskmanager-tcc=0.46%/754.8MiB / 15.25GiB;flink-jobmanager-tcc=0.36%/366.2MiB / 15.25GiB;postgres-resultados-tcc=0.00%/30.25MiB / 15.25GiB;kafka-tcc=0.78%/908.3MiB / 15.25GiB;"
+2026-11-06T07:21:05Z,1.36,15988924,13030676,"flink-taskmanager-tcc=0.47%/754.8MiB / 15.25GiB;flink-jobmanager-tcc=0.38%/366.2MiB / 15.25GiB;postgres-resultados-tcc=0.07%/30.29MiB / 15.25GiB;kafka-tcc=1.59%/909MiB / 15.25GiB;"

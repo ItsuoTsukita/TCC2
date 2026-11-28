@@ -1,0 +1,10 @@
+{
+  "teste": "flink_checkpoint_recuperacao",
+  "inicio_falha_utc": "2026-11-06T14:21:04.487691540Z",
+  "fim_falha_utc": "2026-11-06T14:21:12.918974910Z",
+  "eventos_antes_falha": 880,
+  "checkpoints_completos_antes": 7,
+  "checkpoints_completos_depois": 7,
+  "checkpoints_restaurados": 1,
+  "job_id": "7a76f1ba401e672e1fe60c32d79e2926"
+}

@@ -1,0 +1,16 @@
+﻿motor,volume,amostras,erros,media_ms,p95_ms,p99_ms,duracao_s,requisicoes_s,registros_auditados,tipo_auditoria
+materialize,10000,10000,0,18.55,24.0,27.0,19.91,502.39,10000,tabela_sql
+materialize,100000,100000,0,18.9,25.0,29.0,190.63,524.57,100000,tabela_sql
+materialize,500000,500000,0,18.9,26.0,30.0,946.8,528.1,500000,tabela_sql
+risingwave,10000,10000,0,0.66,1.0,1.0,2.19,4574.57,10000,processamento_em_tabela
+risingwave,100000,100000,0,0.85,1.0,2.0,10.48,9539.25,100000,processamento_em_tabela
+risingwave,500000,500000,0,1.01,2.0,2.0,55.04,9083.81,500000,processamento_em_tabela
+flink,10000,10000,0,1.77,2.0,4.0,2.98,3359.09,10000,ingestao_no_kafka_e_sink_agregado
+flink,100000,100000,0,0.39,1.0,1.0,5.81,17214.67,100000,ingestao_no_kafka_e_sink_agregado
+flink,500000,500000,0,0.28,1.0,1.0,19.49,25651.55,500000,ingestao_no_kafka_e_sink_agregado
+arroyo,10000,10000,0,1.42,1.0,2.0,2.46,4056.8,10000,ingestao_no_kafka_apenas
+arroyo,100000,100000,0,0.32,1.0,1.0,4.32,23148.15,100000,ingestao_no_kafka_apenas
+arroyo,500000,500000,0,0.22,1.0,1.0,12.45,40173.55,500000,ingestao_no_kafka_apenas
+kinesis,10000,10000,0,9.52,12.0,14.0,10.89,917.94,10000,eventos_unicos_no_consumidor_sqlite
+kinesis,100000,100000,0,9.46,12.0,14.0,96.42,1037.15,100000,eventos_unicos_no_consumidor_sqlite
+kinesis,500000,500000,0,10.71,13.0,18.0,538.92,927.78,500000,eventos_unicos_no_consumidor_sqlite

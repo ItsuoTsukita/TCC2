@@ -1,0 +1,11 @@
+{
+  "motor": "flink",
+  "tipo": "checkpoint_recuperacao_apos_reinicio_taskmanager",
+  "entradas_kafka": 10000,
+  "registros_postgres": 10000,
+  "ids_distintos_postgres": 10000,
+  "checkpoint_completos": 35,
+  "checkpoint_restaurados": 1,
+  "job_estado": "RUNNING",
+  "observacao": "Estado Flink com checkpoint EXACTLY_ONCE; saida JDBC idempotente por PK, nao transacao distribuida exatamente uma vez."
+}

@@ -1,0 +1,9 @@
+{
+  "motor": "flink",
+  "fase": "um_no",
+  "ec2": "02",
+  "esperado": 50000,
+  "amostras": 50000,
+  "erros": 0,
+  "jmeter_exit": 0
+}

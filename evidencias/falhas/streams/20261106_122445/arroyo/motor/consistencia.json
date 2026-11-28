@@ -1,0 +1,9 @@
+{
+  "engine": "arroyo",
+  "esperado": 10000,
+  "registros_entrada": 10000,
+  "saida_observada": 24,
+  "tipo_auditoria": "entrada_kafka_e_mensagens_janelas_na_saida",
+  "diferenca_entrada": 0,
+  "observacao": "O Arroyo emite resultados agregados por janela; mensagens de saida nao equivalem a eventos individuais."
+}

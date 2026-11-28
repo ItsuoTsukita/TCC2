@@ -1,0 +1,9 @@
+{
+  "volume_global": 10000,
+  "ec2": "02",
+  "threads": 5,
+  "esperado": 5000,
+  "amostras": 5000,
+  "erros": 0,
+  "jmeter_exit": 0
+}

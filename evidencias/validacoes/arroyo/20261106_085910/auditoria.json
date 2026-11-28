@@ -1,0 +1,12 @@
+{
+  "tipo": "auditoria_saida_arroyo_sem_nova_carga",
+  "data_utc": "2026-11-06T09:00:04.763787+00:00",
+  "mensagens_saida_lidas": 12,
+  "mensagens_json_validas": 12,
+  "mensagens_invalidas": 0,
+  "mensagens_com_total_eventos": 12,
+  "soma_total_eventos_das_janelas": 453369,
+  "offset_total_topico_entrada": 610000,
+  "offset_total_topico_saida": 12,
+  "observacao": "Offsets cumulativos. Agregacoes por janela podem ter atualizacoes ou janelas ainda nao emitidas; soma nao comprova ids individuais."
+}

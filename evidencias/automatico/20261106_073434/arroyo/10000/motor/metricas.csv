@@ -1,0 +1,6 @@
+utc,load_1m,mem_total_kb,mem_available_kb,docker_cpu_mem
+2026-11-06T07:36:01Z,0.19,15988928,14925260,"arroyo-tcc=0.48%/160MiB / 15.25GiB;kafka-tcc=1.79%/434.2MiB / 15.25GiB;"
+2026-11-06T07:36:06Z,0.18,15988928,14938556,"arroyo-tcc=12.40%/164.8MiB / 15.25GiB;kafka-tcc=477.38%/551.9MiB / 15.25GiB;"
+2026-11-06T07:36:11Z,0.16,15988928,14830648,"arroyo-tcc=0.57%/167.9MiB / 15.25GiB;kafka-tcc=1.33%/524.9MiB / 15.25GiB;"
+2026-11-06T07:36:16Z,0.15,15988928,14848348,"arroyo-tcc=0.76%/168.1MiB / 15.25GiB;kafka-tcc=2.62%/525.6MiB / 15.25GiB;"
+2026-11-06T07:36:21Z,0.14,15988928,14855724,"arroyo-tcc=0.74%/168.2MiB / 15.25GiB;kafka-tcc=4.00%/526.8MiB / 15.25GiB;"

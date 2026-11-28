@@ -1,0 +1,11 @@
+{
+  "motor": "risingwave",
+  "papel": "produtor",
+  "ec2": "02",
+  "threads": 5,
+  "amostras": 5000,
+  "esperado": 5000,
+  "erros": 0,
+  "jmeter_exit": 0,
+  "tabela": "eventos_transporte_consultas_20261106_125357"
+}

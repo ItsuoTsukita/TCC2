@@ -1,0 +1,9 @@
+{
+  "motor": "flink",
+  "teste": "checkpoint_recuperacao",
+  "ec2": "02",
+  "esperadas": 5000,
+  "amostras": 5000,
+  "erros": 0,
+  "jmeter_exit": 0
+}
