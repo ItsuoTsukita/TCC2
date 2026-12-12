@@ -1,0 +1,20 @@
+{
+  "engine": "kinesis",
+  "modo": "falhas",
+  "volume": 10000,
+  "ec2": "01",
+  "threads": 5,
+  "amostras": 5000,
+  "esperado": 5000,
+  "erros": 0,
+  "jmeter_exit": 0,
+  "inicio_jtl_ms": 1797032973371,
+  "fim_jtl_ms": 1797033041803,
+  "esperado_por_status": {
+    "ATRASADO": 1223,
+    "FINALIZADO": 1278,
+    "EM_TRANSITO": 1245,
+    "PARADO": 1254
+  },
+  "ids_distintos_csv": 5000
+}

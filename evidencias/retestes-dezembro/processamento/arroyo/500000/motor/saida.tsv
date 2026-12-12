@@ -1,0 +1,4 @@
+1797035821934	1797035819999	0	0	{"status_rota":"EM_TRANSITO","total_eventos":63434,"velocidade_media":42.71329539364626,"temperatura_media":6.487464135952297}
+1797035821941	1797035819999	0	1	{"status_rota":"PARADO","total_eventos":63722,"velocidade_media":42.65690530743757,"temperatura_media":6.503365713568217}
+1797035821942	1797035819999	0	2	{"status_rota":"FINALIZADO","total_eventos":63411,"velocidade_media":42.174060494244856,"temperatura_media":6.496171011338624}
+1797035821942	1797035819999	1	0	{"status_rota":"ATRASADO","total_eventos":62971,"velocidade_media":42.51727271284476,"temperatura_media":6.456765654031165}

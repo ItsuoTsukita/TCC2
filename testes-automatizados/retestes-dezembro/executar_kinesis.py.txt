@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+# Executado no CloudShell. Usa as EC2 ja preparadas e salva as novas evidencias no S3.
+import argparse, collections, csv, datetime, json, math, re, signal, subprocess, sys, time, zipfile
+from pathlib import Path
+
+RAIZ=Path(__file__).resolve().parent
+REGIAO='us-east-1'
+PRAZO_OBSERVACAO=120
+MAX_MINUTOS=55
+
+def aws(*args, timeout=80):
+    p=subprocess.run(['aws','--region',REGIAO,'--no-cli-pager',*args],text=True,capture_output=True,timeout=timeout)
+    if p.returncode: raise RuntimeError(f"AWS {' '.join(args[:2])}: {p.stderr.strip()}")
+    return p.stdout.strip()
+
+def consultar(*args):
+    return json.loads(aws(*args,'--output','json'))
+
+def log(msg):
+    print(f'[{datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")}] {msg}',flush=True)
+
+def config():
+    caminho=Path.home()/'TCC2-Reteste-Banca'/'maquinas.env'
+    dados={}
+    for linha in caminho.read_text().splitlines():
+        if not linha.strip() or linha.startswith('#'): continue
+        k,v=linha.strip().split('=',1); dados[k]=v.strip('"\'')
+    assert dados['REGIAO']==REGIAO and re.fullmatch(r'\d{12}',dados['CONTA'])
+    for i in range(1,6): assert re.fullmatch(r'i-[0-9a-f]{8,17}',dados[f'EC2_{i:02}'])
+    assert len({dados[f'EC2_{i:02}'] for i in range(1,6)})==5
+    assert dados['EC2_MOTOR']==dados['EC2_05']
+    return dados
+
+def preflight(c):
+    ids=[c[f'EC2_{i:02}'] for i in range(1,6)]
+    conta=consultar('sts','get-caller-identity')['Account']
+    assert conta==c['CONTA'],'Conta AWS diferente da configuracao'
+    res=consultar('ec2','describe-instances','--instance-ids',*ids)
+    maquinas={i['InstanceId']:i for r in res['Reservations'] for i in r['Instances']}
+    for n,id in enumerate(ids,1):
+        i=maquinas[id]; nome=next((t['Value'] for t in i.get('Tags',[]) if t['Key']=='Name'),'')
+        log(f"{nome}: {i['State']['Name']} / {i['InstanceType']}")
+        assert nome==f'TCC2-EC2-{n:02}' and i['State']['Name']=='stopped' and i['InstanceType']=='c7a.2xlarge', 'Instancia diferente da esperada ou ligada'
+    for id in (ids[0],ids[1],ids[4]):
+        valor=consultar('ec2','describe-instance-attribute','--instance-id',id,'--attribute','instanceInitiatedShutdownBehavior')['InstanceInitiatedShutdownBehavior']['Value']
+        assert valor=='stop','Desligamento do SO nao esta configurado para parar a instancia'
+    bucket=f"tcc2-pacotes-{conta}-{REGIAO}"
+    aws('s3api','head-bucket','--bucket',bucket)
+    log('Conferencia de conta, maquinas desligadas e bucket concluida. Nenhuma EC2 foi ligada.')
+    return [ids[0],ids[1],ids[4]],bucket
+
+class Execucao:
+    def __init__(self,ids,bucket,pasta):
+        self.ids=ids; self.motor=ids[2];self.bucket=bucket;self.pasta=pasta
+        self.deadline=time.monotonic()+MAX_MINUTOS*60
+        self.comandos=[];self.stream=None;self.ligou=False;self.ctx=None
+    def conferir_tempo(self):
+        if time.monotonic()>self.deadline: raise TimeoutError('Limite de seguranca da rodada atingido')
+    def enviar(self,id,script,nome,segundos=900):
+        self.conferir_tempo()
+        comando=consultar('ssm','send-command','--document-name','AWS-RunShellScript','--instance-ids',id,'--parameters',json.dumps({'commands':[script],'executionTimeout':[str(segundos)]}))['Command']['CommandId']
+        self.comandos.append(comando);log(f'SSM {nome}: {comando}')
+        return (id,comando,nome)
+    def aguardar(self,job):
+        id,cmd,nome=job
+        while True:
+            self.conferir_tempo()
+            try: r=consultar('ssm','get-command-invocation','--instance-id',id,'--command-id',cmd)
+            except RuntimeError as e:
+                if 'InvocationDoesNotExist' not in str(e): raise
+                time.sleep(2);continue
+            estado=r['Status']
+            if estado in ('Success','Failed','Cancelled','TimedOut','Undeliverable','DeliveryTimedOut','Terminated'):
+                (self.pasta/f'ssm-{nome}-{cmd}.json').write_text(json.dumps(r,indent=2,ensure_ascii=False))
+                if estado!='Success': raise RuntimeError(f'{nome}: {estado}\n{r.get("StandardErrorContent","")}\n{r.get("StandardOutputContent","")[-1500:]}')
+                log(f'{nome}: Success');return r
+            time.sleep(3)
+    def remoto(self,id,nome,script,segundos=900): return self.aguardar(self.enviar(id,script,nome,segundos))
+    def script(self,nome,ctx):
+        s=(RAIZ/'remoto'/nome).read_text()
+        for k,v in ctx.items(): s=s.replace('__'+k+'__',str(v))
+        return s
+    def iniciar(self):
+        self.ligou=True
+        aws('ec2','start-instances','--instance-ids',*self.ids)
+        aws('ec2','wait','instance-running','--instance-ids',*self.ids,timeout=300)
+        r=consultar('ec2','describe-instances','--instance-ids',self.motor)
+        self.ip=r['Reservations'][0]['Instances'][0]['PrivateIpAddress']
+        limite_online=time.monotonic()+300
+        while True:
+            self.conferir_tempo()
+            if time.monotonic()>limite_online: raise TimeoutError('SSM nao ficou online dentro de 5 minutos')
+            r=consultar('ssm','describe-instance-information','--filters','Key=InstanceIds,Values='+','.join(self.ids))
+            if set(self.ids)<={i['InstanceId'] for i in r['InstanceInformationList'] if i['PingStatus']=='Online'}:break
+            time.sleep(5)
+        # Agenda protecao nas tres maquinas. Nao depende da sessao do CloudShell.
+        jobs=[self.enviar(id,'#!/bin/bash\nset -e\nshutdown -h +55\ncommand -v python3\n','seguranca-'+id,90) for id in self.ids]
+        for j in jobs:self.aguardar(j)
+        # Confere software e massas antes dos testes, sem baixar imagens ou instalar pacotes.
+        for num,id in zip(('01','02'),self.ids[:2]):
+            self.remoto(id,'preflight-'+num,'''#!/bin/bash
+set -euo pipefail
+test -x /usr/local/bin/jmeter
+test -x /opt/tcc2/venv/bin/python
+for v in 10000 100000 500000; do
+ f=/opt/tcc2/clientes/MassaDeDados/EC2-'''+num+'''/eventos_$v.csv
+ test -s "$f"
+ test "$(( $(wc -l < "$f") - 1 ))" -eq "$((v/2))"
+done
+test "$(timedatectl show -p NTPSynchronized --value)" = yes
+echo RELOGIO_SINCRONIZADO
+''',90)
+        self.remoto(self.motor,'preflight-motor','''#!/bin/bash
+set -euo pipefail
+command -v docker
+command -v javac
+test -x /opt/tcc2/venv/bin/python
+test -s /opt/tcc2/complementos/AWS/Preparacao/SQL/arroyo_pipeline.sql
+docker image inspect postgres:16-alpine ghcr.io/arroyosystems/arroyo@sha256:6562fa23703e2d6c420de887ddf7aae5245f0a934aa65949b9aa117e117a20df >/dev/null
+test "$(timedatectl show -p NTPSynchronized --value)" = yes
+echo RELOGIO_SINCRONIZADO
+# A EC2-05 e dedicada ao TCC. Apenas os containers conhecidos do projeto podem ser parados.
+for c in $(docker ps --format '{{.Names}}'); do
+ case "$c" in
+ materialize-tcc|risingwave-tcc|kafka-tcc|postgres-resultados-tcc|flink-jobmanager-tcc|flink-taskmanager-tcc|arroyo-tcc|arroyo-falhas-*|auditoria-arroyo-*|observador-*)
+  docker unpause "$c" >/dev/null 2>&1 || true
+  docker stop "$c" >/dev/null
+  ;;
+ *) echo "Container inesperado: $c"; exit 1;;
+ esac
+done
+''',120)
+    def criar_stream(self,nome):
+        aws('kinesis','create-stream','--stream-name',nome,'--shard-count','2');self.stream=nome
+        aws('kinesis','wait','stream-exists','--stream-name',nome,timeout=180)
+        for _ in range(30):
+            r=consultar('kinesis','describe-stream-summary','--stream-name',nome)
+            if r['StreamDescriptionSummary']['StreamStatus']=='ACTIVE':return
+            time.sleep(3)
+        raise RuntimeError('Stream nao ficou ativo')
+    def apagar_stream(self):
+        if self.stream:
+            aws('kinesis','delete-stream','--stream-name',self.stream,'--enforce-consumer-deletion');aws('kinesis','wait','stream-not-exists','--stream-name',self.stream,timeout=300);log(f'Exclusao confirmada: {self.stream}');self.stream=None
+    def baixar(self,ctx,local):
+        local.mkdir(parents=True,exist_ok=True)
+        aws('s3','cp',f"s3://{self.bucket}/{ctx['PREFIXO']}/",str(local)+'/', '--recursive','--only-show-errors',timeout=300)
+    def cenario(self,modo,engine,volume,run,lote):
+        prefixo=f'resultados/entrega_final/{lote}/{modo}/{engine}/{volume}'
+        ctx={'ENGINE':engine,'MODO':modo,'VOLUME':volume,'RUN':run,'MOTOR_IP':self.ip,'TOPICO':f'eventos-entrega-{run}-{engine}','SAIDA':f'resultados-arroyo-entrega-{run}','STREAM':f'tcc2-auto-entrega-{run}','BUCKET':self.bucket,'PREFIXO':prefixo}
+        self.ctx=ctx
+        local=self.pasta/engine/str(volume);local.mkdir(parents=True,exist_ok=True)
+        log(f'{modo}: {engine} / {volume} eventos')
+        if engine=='kinesis':self.criar_stream(ctx['STREAM'])
+        sql=engine in ('risingwave','materialize')
+        prep='preparar_sql.sh' if sql else 'preparar_'+engine+'.sh'
+        try:
+            self.remoto(self.motor,engine+'-preparar',self.script(prep,ctx),400)
+            self.remoto(self.motor,engine+'-observador',self.script('observar.sh',ctx),120)
+            self.remoto(self.motor,engine+'-recursos',self.script('monitor_recursos.sh',ctx),60)
+            ctx['INICIO']=int(time.time())+75
+            jobs=[]
+            for n,id in zip(('01','02'),self.ids[:2]):
+                c={**ctx,'NUM':n}
+                jobs.append(self.enviar(id,self.script('produtor_sql.sh' if sql else 'produtor_streams.sh',c),engine+'-produtor-'+n,900))
+            if modo=='falhas':
+                falha=self.enviar(self.motor,self.script('injetar.sh',ctx),engine+'-falha',150)
+                self.aguardar(falha)
+            # Mesmo que um produtor falhe, recolhe os resultados disponiveis e nao esconde a falha.
+            problemas=[]
+            for j in jobs:
+                try:self.aguardar(j)
+                except Exception as e:problemas.append(str(e));log(str(e))
+            resumos=[]
+            for n in ('01','02'):
+                r=aws('s3','cp',f"s3://{self.bucket}/{prefixo}/EC2-{n}/resumo.json",'-','--only-show-errors')
+                resumos.append(json.loads(r))
+            fins=[r['fim_jtl_ms'] for r in resumos if r['fim_jtl_ms'] is not None]
+            if not fins:raise RuntimeError('Nenhuma amostra JMeter com horario valido')
+            ctx['LIMITE']=max(fins)+PRAZO_OBSERVACAO*1000
+            self.remoto(self.motor,engine+'-finalizar',self.script('finalizar.sh',ctx),240)
+            self.baixar(ctx,local)
+            (local/'parametros.json').write_text(json.dumps({k:ctx[k] for k in ('ENGINE','MODO','VOLUME','RUN','INICIO','LIMITE','TOPICO','SAIDA')},indent=2))
+            resultado=analisar(local,modo,engine,volume)
+            (local/'resultado.json').write_text(json.dumps(resultado,indent=2,ensure_ascii=False))
+            log(json.dumps(resultado,ensure_ascii=False))
+            if problemas:raise RuntimeError('Erro de execucao dos produtores; evidencias baixadas')
+        finally:
+            # Se a rotina falhar, preserva os objetos enviados e encerra os recursos da rodada.
+            try:self.remoto(self.motor,engine+'-limpar',self.script('limpar.sh',ctx),90)
+            except Exception as e:log(f'ATENCAO limpeza: {e}')
+            try:self.apagar_stream()
+            except Exception as e:log(f'ATENCAO stream: {e}')
+            self.ctx=None
+    def encerrar(self):
+        ok=True
+        if self.ligou:
+            try:
+                aws('ec2','stop-instances','--instance-ids',*self.ids)
+                aws('ec2','wait','instance-stopped','--instance-ids',*self.ids,timeout=300)
+                log('EC2-01, EC2-02 e EC2-05 confirmadas desligadas.')
+            except Exception as e:
+                log('ATENCAO: confira o desligamento no console: '+str(e))
+                ok=False
+        try:self.apagar_stream()
+        except Exception as e:log('ATENCAO: verifique stream temporario: '+str(e));ok=False
+        return ok
+
+def percentil(x,p):
+    return sorted(x)[max(0,math.ceil(len(x)*p)-1)] if x else None
+
+def analisar(local,modo,engine,volume):
+    resumos=[json.loads((local/f'EC2-{n}/resumo.json').read_text()) for n in ('01','02')]
+    esperado=collections.Counter()
+    for r in resumos:esperado.update(r['esperado_por_status'])
+    amostras=[]
+    for n in ('01','02'):
+        with (local/f'EC2-{n}/resultado.jtl').open(newline='') as f:
+            for r in csv.DictReader(f):amostras.append((int(r['timeStamp']),int(r['elapsed']),r['success'].lower()=='true',n))
+    inicio=min(a[0] for a in amostras);fim=max(a[0]+a[1] for a in amostras);prazo=fim+PRAZO_OBSERVACAO*1000
+    obs=[json.loads(x) for x in (local/'motor/observacoes.jsonl').read_text().splitlines() if x.strip()]
+    validas=[o for o in obs if 'total' in o and o['observado_ms']<=prazo]
+    ultima=validas[-1] if validas else None
+    def completa(o):
+        return o['total']==volume and o['por_status']==dict(esperado) and (engine in ('flink','arroyo') or o['ids_distintos']==volume)
+    recente=bool(ultima and 0<=prazo-ultima['observado_ms']<=8000)
+    ok=bool(recente and completa(ultima))
+    primeira=next((o for o in validas if completa(o) and o['observado_ms']>=inicio),None) if ok else None
+    valores=[a[1] for a in amostras]; duracao=(fim-inicio)/1000
+    resultado={'motor':engine,'modo':modo,'volume':volume,'amostras':len(amostras),'erros_envio':sum(not a[2] for a in amostras),'tempo_envio_s':duracao,'taxa_envio_req_s':len(amostras)/duracao if duracao else None,'media_envio_ms':sum(valores)/len(valores),'p95_envio_ms':percentil(valores,.95),'p99_envio_ms':percentil(valores,.99),'prazo_apos_envio_s':PRAZO_OBSERVACAO,'esperado_por_status':dict(esperado),'saida_observada':ultima,'observacao_proxima_do_prazo':recente,'contagem_completa_observada':ok,'tempo_ate_contagem_completa_s':(primeira['observado_ms']-inicio)/1000 if primeira else None,'criterio':'Contagem por status; IDs distintos adicionais em bancos SQL e Kinesis. Tempo observado por sondagem, nao latencia individual.'}
+    resultado['carga_amostras_esperadas']=len(amostras)==volume
+    resultado['intervalo_consulta_s']=2
+    if primeira:
+        anterior=next((o for o in reversed(validas) if o['observado_ms']<primeira['observado_ms'] and not completa(o)),None)
+        resultado['limite_inferior_observacao_s']=max(0,(anterior['observado_ms']-inicio)/1000) if anterior else None
+    if engine in ('flink','arroyo'):
+        def offsets(n):return {int(l.split(':')[-2]):int(l.split(':')[-1]) for l in (local/'motor'/n).read_text().splitlines() if l.strip()}
+        a=offsets('entrada_inicio.txt');b=offsets('entrada_fim.txt');resultado['entrada_kafka_disponivel']=sum(b[k]-a[k] for k in b);resultado['entrada_kafka_offset_inicial_zero']=all(x==0 for x in a.values())
+    if not resultado['carga_amostras_esperadas'] or (engine in ('flink','arroyo') and (resultado['entrada_kafka_disponivel']!=volume or not resultado['entrada_kafka_offset_inicial_zero'])):
+        resultado['contagem_completa_observada']=False;resultado['tempo_ate_contagem_completa_s']=None
+    if modo=='falhas':
+        f=json.loads((local/'motor/falha.json').read_text());i,j=f['inicio_ms'],f['fim_ms']; sobre=[a[1] for a in amostras if a[0]<j and a[0]+a[1]>i]
+        resultado.update({'componentes_interrompidos':f['componentes'],'duracao_falha_s':(j-i)/1000,'duracao_todos_pausados_s':(f['inicio_retomada_ms']-f['todos_pausados_ms'])/1000,'falha_inicio_relativo_s':(i-inicio)/1000,'amostras_sobrepostas_falha':len(sobre),'p95_envio_durante_falha_ms':percentil(sobre,.95),'p99_envio_durante_falha_ms':percentil(sobre,.99),'falha_durante_ambos_produtores':all(min(a[0] for a in amostras if a[3]==n)<i and max(a[0]+a[1] for a in amostras if a[3]==n)>j for n in ('01','02'))})
+    if not resultado['contagem_completa_observada']:
+        resultado['limite_inferior_observacao_s']=None
+        resultado['tempo_ate_contagem_completa_s']=None
+    return resultado
+
+def main():
+    p=argparse.ArgumentParser();p.add_argument('modo',choices=['conferir','falhas','processamento']);args=p.parse_args()
+    c=config();ids,bucket=preflight(c)
+    if args.modo=='conferir':return 0
+    lote=datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d_%H%M%S')
+    pasta=Path.home()/f'TCC2-Entrega-{args.modo}-{lote}';pasta.mkdir()
+    casos=[('kinesis',10000)] if args.modo=='falhas' else [(e,v) for e in ('flink','arroyo') for v in (10000,100000,500000)]
+    log(f'{len(casos)} cenarios; somente tres EC2; limite de {MAX_MINUTOS} min de seguranca. Novos custos de EC2, S3 e Kinesis temporario (somente falhas).')
+    if input('Digite RODAR para autorizar: ').strip()!='RODAR':return 0
+    execucao=Execucao(ids,bucket,pasta);rc=0
+    try:
+        execucao.iniciar()
+        for i,(e,v) in enumerate(casos,1):execucao.cenario(args.modo,e,v,f'{lote}_{i:02}',lote)
+    except (Exception,KeyboardInterrupt) as e:
+        log('Execucao interrompida: '+str(e));rc=1
+    finally:
+        if not execucao.encerrar():rc=1
+        # Recupera tudo o que ja foi salvo mesmo se um cenario nao terminar.
+        try:aws('s3','cp',f's3://{bucket}/resultados/entrega_final/{lote}/{args.modo}/',str(pasta)+'/', '--recursive','--only-show-errors',timeout=300)
+        except Exception as e:log('Download parcial: '+str(e));rc=1
+        zip_path=pasta.with_suffix('.zip')
+        with zipfile.ZipFile(zip_path,'w',zipfile.ZIP_DEFLATED) as z:
+            for f in pasta.rglob('*'):
+                if f.is_file():z.write(f,f.relative_to(pasta))
+        log(f'BAIXAR E ANEXAR: {zip_path}')
+    return rc
+
+if __name__=='__main__':
+    def interromper(signum,frame):raise KeyboardInterrupt()
+    signal.signal(signal.SIGTERM,interromper);signal.signal(signal.SIGHUP,interromper)
+    sys.exit(main())

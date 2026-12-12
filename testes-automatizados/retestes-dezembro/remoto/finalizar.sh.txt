@@ -1,0 +1,42 @@
+#!/bin/bash
+set -Eeuo pipefail
+ENGINE=__ENGINE__
+RUN=__RUN__
+BASE="/tmp/tcc2-entrega-$RUN-$ENGINE-motor"
+TOPICO=__TOPICO__
+SAIDA=__SAIDA__
+BUCKET=__BUCKET__
+PREFIXO=__PREFIXO__
+LIMITE=__LIMITE__
+export ENGINE RUN BASE TOPICO SAIDA BUCKET PREFIXO LIMITE
+# Mantem a observacao ate alguns segundos apos o prazo comum.
+python3 - "$LIMITE" <<'PY'
+import time,sys
+time.sleep(max(0,int(sys.argv[1])/1000+3-time.time()))
+PY
+touch "$BASE/parar_observacao"
+rm -f "$BASE/monitorar"
+for i in $(seq 1 15); do test -f "$BASE/observador.finalizado" && break; sleep 1; done
+test -f "$BASE/observador.finalizado"
+if [[ "$ENGINE" = flink || "$ENGINE" = arroyo ]]; then
+  timeout 20 docker exec kafka-tcc /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server kafka:29092 --topic "$TOPICO" --time -2 > "$BASE/entrada_inicio.txt"
+  timeout 20 docker exec kafka-tcc /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server kafka:29092 --topic "$TOPICO" --time -1 > "$BASE/entrada_fim.txt"
+fi
+if [[ "$ENGINE" = arroyo ]]; then
+  docker logs --timestamps "arroyo-falhas-$RUN" > "$BASE/arroyo.log" 2>&1
+  docker inspect -f '{{json .State}}' "arroyo-falhas-$RUN" > "$BASE/arroyo-estado.json"
+  # Espera o leitor terminar antes de copiar a evidencia de saida.
+  for i in $(seq 1 10); do kill -0 "$(cat "$BASE/leitor.pid")" 2>/dev/null || break; sleep 1; done
+fi
+/opt/tcc2/venv/bin/python - <<'PY'
+import os,boto3,sqlite3
+from pathlib import Path
+e=os.environ;p=Path(e['BASE']);s3=boto3.client('s3',region_name='us-east-1')
+if e['ENGINE']=='kinesis':
+ with sqlite3.connect(f"file:{p/'resultados_kinesis.sqlite'}?mode=ro",uri=True) as src, sqlite3.connect(p/'kinesis_snapshot.sqlite') as dest:
+  src.backup(dest)
+for a in p.iterdir():
+ if a.is_file() and not a.name.endswith(('.pid','.class','.pronto')) and a.name not in ('pipeline.sql','consumidor.py','resultados_kinesis.sqlite','resultados_kinesis.sqlite-wal','resultados_kinesis.sqlite-shm'):
+  s3.upload_file(str(a),e['BUCKET'],e['PREFIXO']+'/motor/'+a.name,ExtraArgs={'ServerSideEncryption':'AES256'})
+PY
+echo EVIDENCIAS_SALVAS

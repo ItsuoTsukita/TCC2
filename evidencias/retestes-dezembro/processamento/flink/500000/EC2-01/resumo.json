@@ -1,0 +1,20 @@
+{
+  "engine": "flink",
+  "modo": "processamento",
+  "volume": 500000,
+  "ec2": "01",
+  "threads": 5,
+  "amostras": 250000,
+  "esperado": 250000,
+  "erros": 0,
+  "jmeter_exit": 0,
+  "inicio_jtl_ms": 1797034466918,
+  "fim_jtl_ms": 1797034480408,
+  "esperado_por_status": {
+    "EM_TRANSITO": 62107,
+    "FINALIZADO": 62902,
+    "ATRASADO": 62577,
+    "PARADO": 62414
+  },
+  "ids_distintos_csv": 250000
+}

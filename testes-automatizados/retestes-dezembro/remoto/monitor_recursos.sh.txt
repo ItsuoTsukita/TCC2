@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+ENGINE=__ENGINE__
+RUN=__RUN__
+BASE="/tmp/tcc2-entrega-$RUN-$ENGINE-motor"
+mkdir -p "$BASE"
+printf 'utc,load_1m,mem_total_kb,mem_available_kb,docker_cpu_mem\n' > "$BASE/metricas.csv"
+touch "$BASE/monitorar"
+nohup bash -c '
+ while test -f "$1/monitorar"; do
+  load=$(cut -d" " -f1 /proc/loadavg)
+  total=$(awk "/MemTotal:/{print \$2}" /proc/meminfo)
+  livre=$(awk "/MemAvailable:/{print \$2}" /proc/meminfo)
+  stats=$(docker stats --no-stream --format "{{.Name}}={{.CPUPerc}}/{{.MemUsage}}" 2>/dev/null | tr "\n" ";" || true)
+  printf "%s,%s,%s,%s,\"%s\"\n" "$(date -u +%FT%TZ)" "$load" "$total" "$livre" "$stats" >> "$1/metricas.csv"
+  sleep 3
+ done
+' bash "$BASE" >/dev/null 2>&1 </dev/null &
+echo MONITOR_INICIADO

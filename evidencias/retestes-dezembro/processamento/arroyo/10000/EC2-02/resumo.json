@@ -1,0 +1,20 @@
+{
+  "engine": "arroyo",
+  "modo": "processamento",
+  "volume": 10000,
+  "ec2": "02",
+  "threads": 5,
+  "amostras": 5000,
+  "esperado": 5000,
+  "erros": 0,
+  "jmeter_exit": 0,
+  "inicio_jtl_ms": 1797034727920,
+  "fim_jtl_ms": 1797034729560,
+  "esperado_por_status": {
+    "PARADO": 1221,
+    "EM_TRANSITO": 1265,
+    "FINALIZADO": 1237,
+    "ATRASADO": 1277
+  },
+  "ids_distintos_csv": 5000
+}

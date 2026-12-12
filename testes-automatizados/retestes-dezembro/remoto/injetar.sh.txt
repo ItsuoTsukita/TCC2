@@ -1,0 +1,50 @@
+#!/bin/bash
+set -Eeuo pipefail
+ENGINE=__ENGINE__
+RUN=__RUN__
+BASE="/tmp/tcc2-entrega-$RUN-$ENGINE-motor"
+ALVO=$((__INICIO__+20))
+BUCKET=__BUCKET__
+PREFIXO=__PREFIXO__
+case "$ENGINE" in
+  risingwave|materialize) COMPONENTES=("$ENGINE-tcc");;
+  flink) COMPONENTES=(kafka-tcc flink-jobmanager-tcc flink-taskmanager-tcc);;
+  arroyo) COMPONENTES=(kafka-tcc "arroyo-falhas-$RUN");;
+  kinesis) COMPONENTES=(consumidor-kinesis); PID=$(cat "$BASE/consumidor.pid"); ps -p "$PID" -o args= | grep -q '/consumidor.py';;
+esac
+retomar(){
+  if [[ "$ENGINE" = kinesis ]]; then kill -CONT "$PID" 2>/dev/null || true
+  else for c in "${COMPONENTES[@]}"; do docker unpause "$c" >/dev/null 2>&1 || true; done
+  fi
+}
+python3 - "$ALVO" <<'PY'
+import time,sys
+alvo=int(sys.argv[1]); agora=time.time()
+if agora>alvo+1: raise SystemExit('Comando chegou tarde ao instante programado')
+time.sleep(max(0,alvo-agora))
+PY
+trap retomar EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+INI=$(date +%s%3N)
+if [[ "$ENGINE" = kinesis ]]; then kill -STOP "$PID"; else docker pause "${COMPONENTES[@]}"; fi
+PAUSADOS=$(date +%s%3N)
+if [[ "$ENGINE" != kinesis ]]; then
+ for c in "${COMPONENTES[@]}"; do [[ $(docker inspect -f '{{.State.Paused}}' "$c") = true ]]; done
+fi
+sleep 8
+RETOMADA=$(date +%s%3N)
+if [[ "$ENGINE" = kinesis ]]; then kill -CONT "$PID"; else docker unpause "${COMPONENTES[@]}"; fi
+FIM=$(date +%s%3N)
+trap - EXIT
+LISTA=$(IFS=,; echo "${COMPONENTES[*]}")
+export ENGINE RUN BASE ALVO INI PAUSADOS RETOMADA FIM LISTA BUCKET PREFIXO
+/opt/tcc2/venv/bin/python - <<'PY'
+import os,json,boto3
+from pathlib import Path
+e=os.environ
+info={'engine':e['ENGINE'],'componentes':e['LISTA'].split(','),'alvo_ms':int(e['ALVO'])*1000,'inicio_ms':int(e['INI']),'todos_pausados_ms':int(e['PAUSADOS']),'inicio_retomada_ms':int(e['RETOMADA']),'fim_ms':int(e['FIM']),'duracao_planejada_segundos':8}
+p=Path(e['BASE'])/'falha.json';p.write_text(json.dumps(info,indent=2))
+boto3.client('s3',region_name='us-east-1').upload_file(str(p),e['BUCKET'],e['PREFIXO']+'/motor/falha.json',ExtraArgs={'ServerSideEncryption':'AES256'})
+print(info)
+PY

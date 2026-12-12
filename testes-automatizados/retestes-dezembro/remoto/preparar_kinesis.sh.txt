@@ -1,0 +1,26 @@
+#!/bin/bash
+set -euo pipefail
+RUN=__RUN__
+STREAM=__STREAM__
+BASE="/tmp/tcc2-entrega-$RUN-kinesis-motor"
+mkdir -p "$BASE"
+test -s /opt/tcc2/codigo/AWS/Preparacao/Kinesis/kinesis_consumidor.py
+cp /opt/tcc2/codigo/AWS/Preparacao/Kinesis/kinesis_consumidor.py "$BASE/consumidor.py"
+if test -s /tmp/tcc2-auto-consumer.pid; then
+  ANTIGO=$(cat /tmp/tcc2-auto-consumer.pid)
+  if [[ "$ANTIGO" =~ ^[0-9]+$ ]] && ps -p "$ANTIGO" -o args= | grep -q '/consumidor.py'; then
+    kill "$ANTIGO" || true
+    sleep 3
+  fi
+fi
+nohup /opt/tcc2/venv/bin/python "$BASE/consumidor.py" --stream "$STREAM" \
+  --region us-east-1 --host 127.0.0.1 --port 8766 \
+  > "$BASE/consumidor.log" 2>&1 </dev/null &
+echo "$!" > "$BASE/consumidor.pid"
+for i in $(seq 1 35); do
+  curl -fsS http://127.0.0.1:8766/health > "$BASE/health.json" 2>/dev/null && break
+  sleep 1
+done
+test -s "$BASE/health.json"
+grep -q '"erro": null' "$BASE/health.json" || { cat "$BASE/health.json"; exit 1; }
+echo "KINESIS_CONSUMIDOR_PRONTO stream=$STREAM"

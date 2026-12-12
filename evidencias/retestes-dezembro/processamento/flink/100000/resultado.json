@@ -1,0 +1,41 @@
+{
+  "motor": "flink",
+  "modo": "processamento",
+  "volume": 100000,
+  "amostras": 100000,
+  "erros_envio": 0,
+  "tempo_envio_s": 5.839,
+  "taxa_envio_req_s": 17126.220243192325,
+  "media_envio_ms": 0.50354,
+  "p95_envio_ms": 1,
+  "p99_envio_ms": 3,
+  "prazo_apos_envio_s": 120,
+  "esperado_por_status": {
+    "PARADO": 25059,
+    "ATRASADO": 24803,
+    "EM_TRANSITO": 25262,
+    "FINALIZADO": 24876
+  },
+  "saida_observada": {
+    "inicio_consulta_ms": 1797034347526,
+    "observado_ms": 1797034347585,
+    "por_status": {
+      "PARADO": 25059,
+      "FINALIZADO": 24876,
+      "EM_TRANSITO": 25262,
+      "ATRASADO": 24803
+    },
+    "total": 100000,
+    "ids_distintos": null,
+    "mensagens_agregadas": null
+  },
+  "observacao_proxima_do_prazo": true,
+  "contagem_completa_observada": true,
+  "tempo_ate_contagem_completa_s": 6.655,
+  "criterio": "Contagem por status; IDs distintos adicionais em bancos SQL e Kinesis. Tempo observado por sondagem, nao latencia individual.",
+  "carga_amostras_esperadas": true,
+  "intervalo_consulta_s": 2,
+  "limite_inferior_observacao_s": 4.669,
+  "entrada_kafka_disponivel": 100000,
+  "entrada_kafka_offset_inicial_zero": true
+}

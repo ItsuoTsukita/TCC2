@@ -1,0 +1,15 @@
+Retestes de dezembro de 2026.
+
+Os arquivos .txt guardam os codigos usados. Para executar, retire apenas a extensao .txt dos scripts .py e .sh e mantenha a pasta remoto.
+O executar.py coordena as cargas, pausas e coleta dos resultados; os scripts remoto preparam cada motor, enviam a carga, observam a saida e registram a falha.
+As duas copias executar_kinesis.py e executar_arroyo_500mil.py foram usadas para concluir as cargas pendentes sem repetir os demais testes.
+O arquivo maquinas.env deve ficar em ~/TCC2-Reteste-Banca e conter os identificadores da propria infraestrutura. Os valores reais nao sao publicados.
+
+Comandos usados no CloudShell:
+python3 executar.py conferir
+python3 executar.py falhas
+python3 executar_kinesis.py falhas
+python3 executar.py processamento
+python3 executar_arroyo_500mil.py processamento
+
+Os comandos de teste ligam instancias e geram custos. Exigem os ambientes, massas e permissoes ja preparados.

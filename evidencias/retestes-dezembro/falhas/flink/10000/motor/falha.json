@@ -1,0 +1,14 @@
+{
+  "engine": "flink",
+  "componentes": [
+    "kafka-tcc",
+    "flink-jobmanager-tcc",
+    "flink-taskmanager-tcc"
+  ],
+  "alvo_ms": 1797031957000,
+  "inicio_ms": 1797031957004,
+  "todos_pausados_ms": 1797031957034,
+  "inicio_retomada_ms": 1797031965070,
+  "fim_ms": 1797031965106,
+  "duracao_planejada_segundos": 8
+}

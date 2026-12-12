@@ -1,0 +1,180 @@
+#!/bin/bash
+set -Eeuo pipefail
+
+shutdown -h +20
+
+BASE=$(mktemp -d /tmp/tcc2-auditoria-final.XXXXXX)
+BUCKET=${BUCKET:?Informe o bucket de evidencias}
+PREFIXO=resultados/validacoes/arroyo_final/20261212_004913
+BROKER=${BROKER:?Informe o endereco do Kafka}
+
+export BASE BUCKET PREFIXO
+
+if docker ps --format '{{.Names}}' | grep -q arroyo; then
+  echo "ERRO: existe um Arroyo em execucao."
+  exit 1
+fi
+
+docker start kafka-tcc >/dev/null
+trap 'docker stop kafka-tcc >/dev/null 2>&1 || true' EXIT
+
+PRONTO=0
+for i in $(seq 1 60); do
+  if docker exec kafka-tcc /opt/kafka/bin/kafka-topics.sh \
+    --bootstrap-server kafka:29092 --list >/dev/null 2>&1
+  then
+    PRONTO=1
+    break
+  fi
+  sleep 2
+done
+
+test "$PRONTO" = 1
+
+docker exec kafka-tcc /opt/kafka/bin/kafka-topics.sh \
+  --bootstrap-server kafka:29092 --list > "$BASE/topicos.txt"
+
+docker cp kafka-tcc:/opt/kafka/libs "$BASE/libs"
+
+cat > "$BASE/Auditoria.java" <<'JAVA'
+import java.util.*;
+import java.time.Duration;
+import java.nio.charset.StandardCharsets;
+import org.apache.kafka.clients.consumer.*;
+import org.apache.kafka.common.TopicPartition;
+
+class Auditoria {
+    public static void main(String[] args) {
+        Properties p = new Properties();
+        p.put("bootstrap.servers", args[0]);
+        p.put("key.deserializer",
+            "org.apache.kafka.common.serialization.ByteArrayDeserializer");
+        p.put("value.deserializer",
+            "org.apache.kafka.common.serialization.ByteArrayDeserializer");
+        p.put("group.id", "auditoria-" + UUID.randomUUID());
+        p.put("enable.auto.commit", "false");
+        p.put("allow.auto.create.topics", "false");
+        p.put("default.api.timeout.ms", "15000");
+
+        try (var c = new KafkaConsumer<byte[], byte[]>(p)) {
+            String topic = args[1];
+            var ps = List.of(
+                new TopicPartition(topic, 0),
+                new TopicPartition(topic, 1),
+                new TopicPartition(topic, 2)
+            );
+
+            c.assign(ps);
+            var inicio = c.beginningOffsets(ps);
+            var fim = c.endOffsets(ps);
+
+            System.err.println("INICIO: " + inicio);
+            System.err.println("FIM: " + fim);
+
+            for (var part : ps)
+                c.seek(part, inicio.get(part));
+
+            long limite = System.nanoTime() + 120_000_000_000L;
+            long total = 0;
+
+            while (true) {
+                boolean acabou = true;
+
+                for (var part : ps)
+                    if (c.position(part) < fim.get(part))
+                        acabou = false;
+
+                if (acabou) break;
+
+                if (System.nanoTime() > limite)
+                    throw new IllegalStateException("Tempo limite");
+
+                for (var r : c.poll(Duration.ofMillis(500))) {
+                    var part = new TopicPartition(topic, r.partition());
+
+                    if (r.offset() >= fim.get(part))
+                        continue;
+
+                    String valor = r.value() == null ? "null" :
+                        new String(r.value(), StandardCharsets.UTF_8)
+                        .replace('\n', ' ').replace('\r', ' ');
+
+                    System.out.println(
+                        r.timestamp() + "\t" +
+                        r.partition() + "\t" +
+                        r.offset() + "\t" + valor
+                    );
+                    total++;
+                }
+            }
+
+            System.err.println("TOTAL LIDO: " + total);
+        }
+    }
+}
+JAVA
+
+javac -cp "$BASE/libs/*" "$BASE/Auditoria.java"
+
+salvar() {
+    /opt/tcc2/venv/bin/python - <<'PY'
+import os
+import boto3
+from pathlib import Path
+
+base = Path(os.environ["BASE"])
+s3 = boto3.client("s3", region_name="us-east-1")
+
+for p in base.iterdir():
+    if p.is_file() and p.suffix != ".class":
+        s3.upload_file(
+            str(p),
+            os.environ["BUCKET"],
+            os.environ["PREFIXO"] + "/" + p.name,
+            ExtraArgs={"ServerSideEncryption": "AES256"}
+        )
+PY
+}
+
+for TESTE in \
+  falha_10000:20261211_231957_04 \
+  processamento_10000:20261212_000412_04 \
+  processamento_100000:20261212_000412_05 \
+  processamento_500000:20261212_003433_01
+do
+  NOME="${TESTE%%:*}"
+  RODADA="${TESTE#*:}"
+
+  echo "Conferindo $NOME"
+
+  for TIPO in entrada saida; do
+    if [[ "$TIPO" == entrada ]]; then
+      TOPICO="eventos-entrega-$RODADA-arroyo"
+    else
+      TOPICO="resultados-arroyo-entrega-$RODADA"
+    fi
+
+    if ! grep -Fxq "$TOPICO" "$BASE/topicos.txt"; then
+      echo "$TOPICO INDISPONIVEL" \
+        >> "$BASE/situacao.txt"
+      continue
+    fi
+
+    if timeout 150 java \
+      -cp "$BASE:$BASE/libs/*" \
+      Auditoria "$BROKER" "$TOPICO" \
+      2>"$BASE/$NOME-$TIPO.log" |
+      gzip > "$BASE/$NOME-$TIPO.tsv.gz"
+    then
+      echo "$NOME $TIPO: LEITURA CONCLUIDA" \
+        | tee -a "$BASE/situacao.txt"
+    else
+      echo "$NOME $TIPO: LEITURA INCOMPLETA" \
+        | tee -a "$BASE/situacao.txt"
+    fi
+  done
+
+  salvar
+done
+
+echo "AUDITORIA SALVA NO S3"

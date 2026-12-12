@@ -1,0 +1,75 @@
+import java.util.*;
+import java.time.Duration;
+import java.nio.charset.StandardCharsets;
+import org.apache.kafka.clients.consumer.*;
+import org.apache.kafka.common.TopicPartition;
+
+class Auditoria {
+    public static void main(String[] args) {
+        Properties p = new Properties();
+        p.put("bootstrap.servers", args[0]);
+        p.put("key.deserializer",
+            "org.apache.kafka.common.serialization.ByteArrayDeserializer");
+        p.put("value.deserializer",
+            "org.apache.kafka.common.serialization.ByteArrayDeserializer");
+        p.put("group.id", "auditoria-" + UUID.randomUUID());
+        p.put("enable.auto.commit", "false");
+        p.put("allow.auto.create.topics", "false");
+        p.put("default.api.timeout.ms", "15000");
+
+        try (var c = new KafkaConsumer<byte[], byte[]>(p)) {
+            String topic = args[1];
+            var ps = List.of(
+                new TopicPartition(topic, 0),
+                new TopicPartition(topic, 1),
+                new TopicPartition(topic, 2)
+            );
+
+            c.assign(ps);
+            var inicio = c.beginningOffsets(ps);
+            var fim = c.endOffsets(ps);
+
+            System.err.println("INICIO: " + inicio);
+            System.err.println("FIM: " + fim);
+
+            for (var part : ps)
+                c.seek(part, inicio.get(part));
+
+            long limite = System.nanoTime() + 120_000_000_000L;
+            long total = 0;
+
+            while (true) {
+                boolean acabou = true;
+
+                for (var part : ps)
+                    if (c.position(part) < fim.get(part))
+                        acabou = false;
+
+                if (acabou) break;
+
+                if (System.nanoTime() > limite)
+                    throw new IllegalStateException("Tempo limite");
+
+                for (var r : c.poll(Duration.ofMillis(500))) {
+                    var part = new TopicPartition(topic, r.partition());
+
+                    if (r.offset() >= fim.get(part))
+                        continue;
+
+                    String valor = r.value() == null ? "null" :
+                        new String(r.value(), StandardCharsets.UTF_8)
+                        .replace('\n', ' ').replace('\r', ' ');
+
+                    System.out.println(
+                        r.timestamp() + "\t" +
+                        r.partition() + "\t" +
+                        r.offset() + "\t" + valor
+                    );
+                    total++;
+                }
+            }
+
+            System.err.println("TOTAL LIDO: " + total);
+        }
+    }
+}

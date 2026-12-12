@@ -1,0 +1,13 @@
+{
+  "engine": "arroyo",
+  "componentes": [
+    "kafka-tcc",
+    "arroyo-falhas-20261211_231957_04"
+  ],
+  "alvo_ms": 1797032270000,
+  "inicio_ms": 1797032270004,
+  "todos_pausados_ms": 1797032270026,
+  "inicio_retomada_ms": 1797032278051,
+  "fim_ms": 1797032278083,
+  "duracao_planejada_segundos": 8
+}

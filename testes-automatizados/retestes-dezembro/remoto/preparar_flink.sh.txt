@@ -1,0 +1,84 @@
+#!/bin/bash
+set -euo pipefail
+RUN=__RUN__
+TOPICO=__TOPICO__
+BASE="/tmp/tcc2-entrega-$RUN-flink-motor"
+DIR=/opt/tcc2/complementos/AWS/Preparacao
+mkdir -p "$BASE"
+cd "$DIR"
+test -f .env
+test -s Flink/connectors/flink-sql-connector-kafka-3.4.0-1.20.jar
+test -s Flink/connectors/flink-connector-jdbc-3.4.0-1.20.jar
+test -s Flink/connectors/postgresql-42.7.4.jar
+docker stop materialize-tcc risingwave-tcc arroyo-tcc >/dev/null 2>&1 || true
+docker compose --env-file .env -f docker-compose-flink-kafka.yml up -d --pull never kafka postgres jobmanager taskmanager
+for n in $(seq 1 80); do
+  docker exec kafka-tcc /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list >/dev/null 2>&1 && \
+  docker exec postgres-resultados-tcc pg_isready -U tcc -d tcc >/dev/null 2>&1 && break
+  sleep 3
+done
+docker exec kafka-tcc /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 \
+  --create --if-not-exists --topic "$TOPICO" --partitions 3 --replication-factor 1
+TABELA="resumo_frota_falhas_${RUN}"
+POSICAO="posicao_atual_falhas_${RUN}"
+docker exec postgres-resultados-tcc psql -U tcc -d tcc -v ON_ERROR_STOP=1 \
+  -c "CREATE TABLE $TABELA (LIKE resumo_frota INCLUDING ALL); CREATE TABLE $POSICAO (LIKE posicao_atual INCLUDING ALL);"
+export BASE TOPICO TABELA POSICAO RUN
+/opt/tcc2/venv/bin/python - <<'PY'
+import os
+from pathlib import Path
+p=Path(os.environ['BASE'])/'pipeline.sql'
+senha=next(x.split('=',1)[1].strip() for x in Path('/opt/tcc2/complementos/AWS/Preparacao/.env').read_text().splitlines() if x.startswith('TCC_PG_PASSWORD='))
+assert senha and "'" not in senha
+q="""
+CREATE TABLE eventos_falhas (
+  id_evento BIGINT, veiculo_id BIGINT, latitude DOUBLE, longitude DOUBLE,
+  velocidade DOUBLE, temperatura_carga DOUBLE, status_rota STRING, data_hora STRING,
+  evento_ts AS TO_TIMESTAMP(REPLACE(data_hora, 'T', ' ')),
+  WATERMARK FOR evento_ts AS evento_ts - INTERVAL '5' SECOND
+) WITH ('connector'='kafka','topic'='__TOPICO__',
+  'properties.bootstrap.servers'='kafka:29092',
+  'properties.group.id'='tcc2-falhas-__RUN__',
+  'scan.startup.mode'='earliest-offset','format'='json');
+CREATE TABLE resumo_falhas_sink (
+  status_rota STRING,total_eventos BIGINT,velocidade_media DOUBLE,
+  temperatura_media DOUBLE,PRIMARY KEY(status_rota) NOT ENFORCED
+) WITH ('connector'='jdbc','url'='jdbc:postgresql://postgres:5432/tcc',
+  'table-name'='__TABELA__','username'='tcc','password'='__SENHA__');
+CREATE TABLE posicao_falhas_sink (
+  veiculo_id BIGINT,latitude DOUBLE,longitude DOUBLE,velocidade DOUBLE,
+  temperatura_carga DOUBLE,status_rota STRING,data_hora TIMESTAMP(3),
+  PRIMARY KEY(veiculo_id) NOT ENFORCED
+) WITH ('connector'='jdbc','url'='jdbc:postgresql://postgres:5432/tcc',
+  'table-name'='__POSICAO__','username'='tcc','password'='__SENHA__');
+EXECUTE STATEMENT SET BEGIN
+  INSERT INTO resumo_falhas_sink
+    SELECT status_rota,COUNT(*),AVG(velocidade),AVG(temperatura_carga)
+    FROM eventos_falhas GROUP BY status_rota;
+  INSERT INTO posicao_falhas_sink
+    SELECT veiculo_id,latitude,longitude,velocidade,temperatura_carga,status_rota,evento_ts
+    FROM (SELECT *,ROW_NUMBER() OVER (PARTITION BY veiculo_id ORDER BY evento_ts DESC) rn
+          FROM eventos_falhas) WHERE rn=1;
+END;
+"""
+for k,v in {'TOPICO':os.environ['TOPICO'],'TABELA':os.environ['TABELA'],
+            'POSICAO':os.environ['POSICAO'],'RUN':os.environ['RUN'],'SENHA':senha}.items():
+ q=q.replace('__'+k+'__',v)
+p.write_text(q)
+PY
+docker cp "$BASE/pipeline.sql" flink-jobmanager-tcc:/tmp/tcc2_falhas_pipeline.sql
+timeout 180 docker exec flink-jobmanager-tcc /opt/flink/bin/sql-client.sh \
+  -f /tmp/tcc2_falhas_pipeline.sql > "$BASE/flink_sql.log" 2>&1 || {
+  tail -n 60 "$BASE/flink_sql.log"; exit 1;
+}
+PRONTO=0
+for n in $(seq 1 60); do
+  if curl -fsS --max-time 5 http://localhost:8081/jobs/overview > "$BASE/jobs.json" &&
+     python3 -c 'import json,sys; j=json.load(open(sys.argv[1]))["jobs"]; sys.exit(0 if j and all(x["state"]=="RUNNING" and x["tasks"]["running"]==x["tasks"]["total"] for x in j) else 1)' "$BASE/jobs.json"; then
+    PRONTO=1
+    break
+  fi
+  sleep 2
+done
+[[ "$PRONTO" = 1 ]] || { echo "Flink nao ficou RUNNING; consulte $BASE/jobs.json"; exit 1; }
+echo "FLINK_FALHAS_PRONTO topico=$TOPICO tabela=$TABELA"

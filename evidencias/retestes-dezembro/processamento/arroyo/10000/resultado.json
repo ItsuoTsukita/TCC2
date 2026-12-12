@@ -1,0 +1,36 @@
+{
+  "motor": "arroyo",
+  "modo": "processamento",
+  "volume": 10000,
+  "amostras": 10000,
+  "erros_envio": 0,
+  "tempo_envio_s": 1.66,
+  "taxa_envio_req_s": 6024.096385542169,
+  "media_envio_ms": 1.1761,
+  "p95_envio_ms": 2,
+  "p99_envio_ms": 3,
+  "prazo_apos_envio_s": 120,
+  "esperado_por_status": {
+    "ATRASADO": 2500,
+    "FINALIZADO": 2515,
+    "EM_TRANSITO": 2510,
+    "PARADO": 2475
+  },
+  "saida_observada": {
+    "inicio_consulta_ms": 1797034849043,
+    "observado_ms": 1797034849043,
+    "por_status": {},
+    "total": 0,
+    "ids_distintos": null,
+    "mensagens_agregadas": 0
+  },
+  "observacao_proxima_do_prazo": true,
+  "contagem_completa_observada": false,
+  "tempo_ate_contagem_completa_s": null,
+  "criterio": "Contagem por status; IDs distintos adicionais em bancos SQL e Kinesis. Tempo observado por sondagem, nao latencia individual.",
+  "carga_amostras_esperadas": true,
+  "intervalo_consulta_s": 2,
+  "entrada_kafka_disponivel": 10000,
+  "entrada_kafka_offset_inicial_zero": true,
+  "limite_inferior_observacao_s": null
+}

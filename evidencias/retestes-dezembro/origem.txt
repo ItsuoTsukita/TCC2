@@ -1,0 +1,3 @@
+Evidencias dos retestes de 11 e 12/12/2026 (UTC).
+As duas rodadas interrompidas no CloudShell foram recuperadas do S3. Para Arroyo 10 mil (falha) e 100 mil (processamento), nao existe resultado.json consolidado naquela rodada; os JTL, resumos e observacoes originais permitem calcular os indicadores.
+Os JTL foram compactados em gzip sem mudar seu conteudo. O diretorio auditoria-arroyo contem a entrada e a saida originais recuperadas do Kafka. Arquivos de infraestrutura e configuracoes com dados internos foram excluidos da selecao publica. O backup integral deve ser guardado separadamente.

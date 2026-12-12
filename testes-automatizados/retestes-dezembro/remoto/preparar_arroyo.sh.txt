@@ -1,0 +1,43 @@
+#!/bin/bash
+set -euo pipefail
+RUN=__RUN__
+TOPICO=__TOPICO__
+SAIDA=__SAIDA__
+BASE="/tmp/tcc2-entrega-$RUN-arroyo-motor"
+DIR=/opt/tcc2/complementos/AWS/Preparacao
+mkdir -p "$BASE"
+cd "$DIR"
+test -s SQL/arroyo_pipeline.sql
+docker stop flink-jobmanager-tcc flink-taskmanager-tcc >/dev/null 2>&1 || true
+docker compose --env-file .env -f docker-compose-flink-kafka.yml up -d --pull never kafka
+for i in $(seq 1 60); do
+  docker exec kafka-tcc /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list >/dev/null 2>&1 && break
+  sleep 3
+done
+for topico in "$TOPICO" "$SAIDA"; do
+  docker exec kafka-tcc /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 \
+    --create --if-not-exists --topic "$topico" --partitions 3 --replication-factor 1
+done
+export BASE TOPICO SAIDA DIR
+python3 - <<'PY'
+from pathlib import Path
+import os
+original=(Path(os.environ['DIR'])/'SQL/arroyo_pipeline.sql').read_text()
+assert "topic = 'eventos-transporte'" in original
+assert "topic = 'resultados-arroyo'" in original
+novo=original.replace("topic = 'eventos-transporte'", "topic = '"+os.environ['TOPICO']+"'")
+novo=novo.replace("topic = 'resultados-arroyo'", "topic = '"+os.environ['SAIDA']+"'")
+novo=novo.replace("'source.offset' = 'latest'","'source.offset' = 'earliest'")
+(Path(os.environ['BASE'])/'pipeline.sql').write_text(novo)
+PY
+NET=$(docker inspect kafka-tcc -f '{{range $n,$c := .NetworkSettings.Networks}}{{$n}}{{end}}')
+test -n "$NET"
+NOME="arroyo-falhas-$RUN"
+docker run -d --name "$NOME" --restart no --network "$NET" \
+  --mount "type=bind,src=$BASE/pipeline.sql,dst=/tmp/pipeline.sql,readonly" \
+  ghcr.io/arroyosystems/arroyo@sha256:6562fa23703e2d6c420de887ddf7aae5245f0a934aa65949b9aa117e117a20df run -p 2 /tmp/pipeline.sql >/dev/null
+sleep 12
+if test "$(docker inspect -f '{{.State.Running}}' "$NOME")" != true; then
+  docker logs --tail 100 "$NOME"; exit 1
+fi
+echo "ARROYO_FALHAS_PRONTO topico=$TOPICO saida=$SAIDA"

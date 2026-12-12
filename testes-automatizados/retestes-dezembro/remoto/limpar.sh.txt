@@ -1,0 +1,13 @@
+#!/bin/bash
+# Encerra somente os componentes utilizados na rodada, preservando tabelas e topicos.
+set -u
+ENGINE=__ENGINE__
+RUN=__RUN__
+BASE="/tmp/tcc2-entrega-$RUN-$ENGINE-motor"
+if [[ -d "$BASE" ]]; then touch "$BASE/parar_observacao"; rm -f "$BASE/monitorar"; fi
+case "$ENGINE" in
+ risingwave|materialize) docker unpause "$ENGINE-tcc" >/dev/null 2>&1 || true; docker stop "$ENGINE-tcc" >/dev/null 2>&1 || true; docker rm -f "observador-$RUN" >/dev/null 2>&1 || true;;
+ flink) for c in kafka-tcc flink-jobmanager-tcc flink-taskmanager-tcc; do docker unpause "$c" >/dev/null 2>&1 || true; done; docker stop flink-taskmanager-tcc flink-jobmanager-tcc postgres-resultados-tcc kafka-tcc >/dev/null 2>&1 || true;;
+ arroyo) for c in kafka-tcc "arroyo-falhas-$RUN"; do docker unpause "$c" >/dev/null 2>&1 || true; done; docker stop "arroyo-falhas-$RUN" kafka-tcc >/dev/null 2>&1 || true;;
+ kinesis) if [[ -f "$BASE/consumidor.pid" ]]; then p=$(cat "$BASE/consumidor.pid"); if ps -p "$p" -o args= | grep -Fq "$BASE/consumidor.py"; then kill -CONT "$p" || true; kill "$p" || true; fi; fi;;
+esac

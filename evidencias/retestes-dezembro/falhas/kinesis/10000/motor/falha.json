@@ -1,0 +1,12 @@
+{
+  "engine": "kinesis",
+  "componentes": [
+    "consumidor-kinesis"
+  ],
+  "alvo_ms": 1797032991000,
+  "inicio_ms": 1797032991004,
+  "todos_pausados_ms": 1797032991005,
+  "inicio_retomada_ms": 1797032999008,
+  "fim_ms": 1797032999009,
+  "duracao_planejada_segundos": 8
+}

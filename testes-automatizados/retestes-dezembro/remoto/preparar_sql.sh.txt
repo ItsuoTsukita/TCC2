@@ -1,0 +1,33 @@
+#!/bin/bash
+set -euo pipefail
+ENGINE=__ENGINE__
+RUN=__RUN__
+BASE="/tmp/tcc2-entrega-$RUN-$ENGINE-motor"
+TABELA="eventos_transporte_falhas_${RUN}"
+mkdir -p "$BASE"
+if [[ "$ENGINE" = materialize ]]; then
+  docker stop risingwave-tcc >/dev/null 2>&1 || true
+  docker start materialize-tcc >/dev/null 2>&1 || true
+  for i in $(seq 1 60); do
+    if docker exec materialize-tcc psql -h localhost -p 6875 \
+      -U materialize -d materialize -c 'SELECT 1' >/dev/null 2>&1; then break; fi
+    sleep 3
+  done
+  SQL=/opt/tcc2/complementos/AWS/Preparacao/SQL/materialize_criar_tabela.sql
+  sed "s/eventos_transporte/$TABELA/g" "$SQL" > "$BASE/criar_tabela.sql"
+  docker exec -i materialize-tcc psql -h localhost -p 6875 \
+    -U materialize -d materialize -v ON_ERROR_STOP=1 < "$BASE/criar_tabela.sql"
+else
+  docker stop materialize-tcc >/dev/null 2>&1 || true
+  docker start risingwave-tcc >/dev/null 2>&1 || true
+  for i in $(seq 1 60); do
+    if docker run --rm --network host postgres:16-alpine psql -h 127.0.0.1 \
+      -p 4566 -U root -d dev -c 'SELECT 1' >/dev/null 2>&1; then break; fi
+    sleep 3
+  done
+  SQL=/opt/tcc2/complementos/AWS/Preparacao/SQL/risingwave_criar_tabela.sql
+  sed "s/eventos_transporte/$TABELA/g" "$SQL" > "$BASE/criar_tabela.sql"
+  docker run --rm -i --network host postgres:16-alpine psql -h 127.0.0.1 \
+    -p 4566 -U root -d dev -v ON_ERROR_STOP=1 < "$BASE/criar_tabela.sql"
+fi
+echo "MOTOR_PREPARADO=$ENGINE TABELA=$TABELA"

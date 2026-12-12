@@ -1,0 +1,125 @@
+#!/bin/bash
+set -Eeuo pipefail
+ENGINE=__ENGINE__
+RUN=__RUN__
+SAIDA=__SAIDA__
+BASE="/tmp/tcc2-entrega-$RUN-$ENGINE-motor"
+BROKER=__MOTOR_IP__:9092
+mkdir -p "$BASE"
+cd "$BASE"
+export ENGINE RUN BASE SAIDA BROKER
+if [[ "$ENGINE" = risingwave || "$ENGINE" = materialize ]]; then
+  docker image inspect postgres:16-alpine >/dev/null
+  docker run -d --pull never --name "observador-$RUN" --network host --entrypoint sleep postgres:16-alpine 1500 >/dev/null
+fi
+if [[ "$ENGINE" = arroyo ]]; then
+  docker cp kafka-tcc:/opt/kafka/libs "$BASE/libs"
+  cat > "$BASE/LeitorSaida.java" <<'JAVA'
+import java.util.*;
+import java.time.Duration;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import org.apache.kafka.clients.consumer.*;
+import org.apache.kafka.common.TopicPartition;
+class LeitorSaida {
+ public static void main(String[] args) throws Exception {
+  Properties p=new Properties();
+  p.put("bootstrap.servers",args[0]);
+  p.put("key.deserializer","org.apache.kafka.common.serialization.ByteArrayDeserializer");
+  p.put("value.deserializer","org.apache.kafka.common.serialization.ByteArrayDeserializer");
+  p.put("group.id","tcc2-observador-"+UUID.randomUUID());
+  p.put("enable.auto.commit","false");
+  p.put("default.api.timeout.ms","15000");
+  try(var c=new KafkaConsumer<byte[],byte[]>(p)) {
+   var ps=List.of(new TopicPartition(args[1],0),new TopicPartition(args[1],1),new TopicPartition(args[1],2));
+   c.assign(ps); c.seekToBeginning(ps);
+   for(var part:ps) if(c.position(part)!=0) throw new IllegalStateException("Topico de saida nao inicia em zero");
+   Files.writeString(Path.of(args[2]),"pronto");
+   while(!Files.exists(Path.of(args[3]))) {
+    for(var r:c.poll(Duration.ofMillis(500))) {
+     String v=new String(r.value(),StandardCharsets.UTF_8).replace('\n',' ').replace('\r',' ');
+     System.out.println(System.currentTimeMillis()+"\t"+r.timestamp()+"\t"+r.partition()+"\t"+r.offset()+"\t"+v);
+    }
+   }
+  }
+ }
+}
+JAVA
+  javac -cp "$BASE/libs/*" "$BASE/LeitorSaida.java"
+  nohup timeout 1200 java -cp "$BASE:$BASE/libs/*" LeitorSaida "$BROKER" "$SAIDA" "$BASE/leitor.pronto" "$BASE/parar_observacao" > "$BASE/saida.tsv" 2> "$BASE/leitor.log" </dev/null &
+  echo $! > "$BASE/leitor.pid"
+  for i in $(seq 1 30); do
+    [[ -f "$BASE/leitor.pronto" ]] && break
+    kill -0 "$(cat "$BASE/leitor.pid")" || exit 1
+    sleep 1
+  done
+  test -f "$BASE/leitor.pronto"
+fi
+cat > "$BASE/observar.py" <<'PY'
+import collections,json,os,sqlite3,subprocess,time
+from pathlib import Path
+p=Path(os.environ['BASE']); engine=os.environ['ENGINE']; run=os.environ['RUN']
+contagens=collections.Counter(); offsets=set(); invalidos=0
+saida=(p/'saida.tsv').open() if engine=='arroyo' else None
+
+def consulta():
+    global invalidos
+    if engine=='arroyo':
+        while True:
+            pos=saida.tell(); linha=saida.readline()
+            if not linha.endswith('\n'):
+                saida.seek(pos); break
+            try:
+                observado,ts,part,off,texto=linha.rstrip('\n').split('\t',4)
+                chave=(int(part),int(off)); obj=json.loads(texto)
+                if chave not in offsets:
+                    contagens[str(obj['status_rota'])]+=int(obj['total_eventos']); offsets.add(chave)
+            except (ValueError,KeyError,TypeError): invalidos+=1
+        if invalidos: raise ValueError(f'{invalidos} mensagens de saida invalidas')
+        os.kill(int((p/'leitor.pid').read_text()),0)
+        return dict(contagens),None,len(offsets)
+    if engine=='kinesis':
+        caminho=p/'resultados_kinesis.sqlite'
+        if not caminho.is_file(): raise ValueError('SQLite ainda nao disponivel')
+        with sqlite3.connect(f'file:{caminho}?mode=ro',uri=True,timeout=2) as db:
+            grupos=dict(db.execute('SELECT status_rota,COUNT(*) FROM eventos GROUP BY status_rota'))
+            distintos=db.execute('SELECT COUNT(DISTINCT id_evento) FROM eventos').fetchone()[0]
+        return grupos,distintos,None
+    if engine=='flink':
+        cmd=['docker','exec','postgres-resultados-tcc','psql','-U','tcc','-d','tcc']
+        q=f'SELECT status_rota,total_eventos FROM resumo_frota_falhas_{run}'
+    else:
+        porta,usuario,banco=('4566','root','dev') if engine=='risingwave' else ('6875','materialize','materialize')
+        cmd=['docker','exec','-e','PGCONNECT_TIMEOUT=3',f'observador-{run}','psql','-h','127.0.0.1','-p',porta,'-U',usuario,'-d',banco]
+        tabela=f'eventos_transporte_falhas_{run}'
+        q=f"SELECT status_rota,COUNT(*) FROM {tabela} GROUP BY status_rota UNION ALL SELECT '__DISTINTOS__',COUNT(DISTINCT id_evento) FROM {tabela}"
+    bruto=subprocess.run(cmd+['-v','ON_ERROR_STOP=1','-t','-A','-F','|','-c',q],capture_output=True,text=True,timeout=5,check=True).stdout
+    grupos={k:int(v) for k,v in (x.split('|',1) for x in bruto.splitlines() if x.strip())}
+    distintos=grupos.pop('__DISTINTOS__',None)
+    return grupos,distintos,None
+
+limite=time.monotonic()+1180
+with (p/'observacoes.jsonl').open('w',buffering=1) as f:
+    while not (p/'parar_observacao').exists() and time.monotonic()<limite:
+        t=time.monotonic(); antes=int(time.time()*1000)
+        try:
+            grupos,distintos,mensagens=consulta()
+            info={'inicio_consulta_ms':antes,'observado_ms':int(time.time()*1000),'por_status':grupos,'total':sum(grupos.values()),'ids_distintos':distintos,'mensagens_agregadas':mensagens}
+            if not (p/'observador.pronto').exists():
+                if info['total']!=0: raise ValueError('Saida nao esta vazia antes do teste')
+                (p/'observador.pronto').write_text('pronto')
+        except Exception as e:
+            info={'inicio_consulta_ms':antes,'observado_ms':int(time.time()*1000),'erro':str(e)}
+        f.write(json.dumps(info)+'\n')
+        time.sleep(max(0,2-(time.monotonic()-t)))
+(p/'observador.finalizado').write_text('fim')
+PY
+nohup /opt/tcc2/venv/bin/python "$BASE/observar.py" > "$BASE/observador.log" 2>&1 </dev/null &
+echo $! > "$BASE/observador.pid"
+for i in $(seq 1 30); do
+  test -f "$BASE/observador.pronto" && break
+  kill -0 "$(cat "$BASE/observador.pid")" || exit 1
+  sleep 1
+done
+test -f "$BASE/observador.pronto" || { tail -n 5 "$BASE/observacoes.jsonl"; exit 1; }
+echo OBSERVADOR_PRONTO

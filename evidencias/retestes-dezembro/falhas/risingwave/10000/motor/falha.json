@@ -1,0 +1,12 @@
+{
+  "engine": "risingwave",
+  "componentes": [
+    "risingwave-tcc"
+  ],
+  "alvo_ms": 1797031657000,
+  "inicio_ms": 1797031657004,
+  "todos_pausados_ms": 1797031657028,
+  "inicio_retomada_ms": 1797031665042,
+  "fim_ms": 1797031665073,
+  "duracao_planejada_segundos": 8
+}

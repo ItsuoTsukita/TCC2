@@ -1,0 +1,53 @@
+{
+  "motor": "flink",
+  "modo": "falhas",
+  "volume": 10000,
+  "amostras": 10000,
+  "erros_envio": 0,
+  "tempo_envio_s": 70.438,
+  "taxa_envio_req_s": 141.96882364632725,
+  "media_envio_ms": 9.9058,
+  "p95_envio_ms": 2,
+  "p99_envio_ms": 3,
+  "prazo_apos_envio_s": 120,
+  "esperado_por_status": {
+    "ATRASADO": 2500,
+    "FINALIZADO": 2515,
+    "EM_TRANSITO": 2510,
+    "PARADO": 2475
+  },
+  "saida_observada": {
+    "inicio_consulta_ms": 1797032126587,
+    "observado_ms": 1797032126639,
+    "por_status": {
+      "PARADO": 2475,
+      "ATRASADO": 2500,
+      "FINALIZADO": 2515,
+      "EM_TRANSITO": 2510
+    },
+    "total": 10000,
+    "ids_distintos": null,
+    "mensagens_agregadas": null
+  },
+  "observacao_proxima_do_prazo": true,
+  "contagem_completa_observada": true,
+  "tempo_ate_contagem_completa_s": 72.582,
+  "criterio": "Contagem por status; IDs distintos adicionais em bancos SQL e Kinesis. Tempo observado por sondagem, nao latencia individual.",
+  "carga_amostras_esperadas": true,
+  "intervalo_consulta_s": 2,
+  "limite_inferior_observacao_s": 70.584,
+  "entrada_kafka_disponivel": 10000,
+  "entrada_kafka_offset_inicial_zero": true,
+  "componentes_interrompidos": [
+    "kafka-tcc",
+    "flink-jobmanager-tcc",
+    "flink-taskmanager-tcc"
+  ],
+  "duracao_falha_s": 8.102,
+  "duracao_todos_pausados_s": 8.036,
+  "falha_inicio_relativo_s": 18.962,
+  "amostras_sobrepostas_falha": 10,
+  "p95_envio_durante_falha_ms": 8067,
+  "p99_envio_durante_falha_ms": 8067,
+  "falha_durante_ambos_produtores": true
+}
